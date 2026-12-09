@@ -59,6 +59,12 @@ Les variables ordinaires restent :
 | `GDRIVE_REMOTE` | `gdrive:project-gestion-backups` | remote:chemin cible sur Drive |
 | `BACKUP_INTERVAL_HOURS` | `24` | fréquence des sauvegardes |
 | `BACKUP_RETENTION_DAYS` | `14` | purge locale + distante |
+| `BACKUP_RETRIES` | `5` | tentatives de `pg_dump` si la base est injoignable |
+| `BACKUP_RETRY_DELAY_SECONDS` | `60` | pause entre deux tentatives |
+
+Si `pg_dump` échoue à chaque tentative (ou si l'envoi sur Drive échoue), la
+sauvegarde s'arrête en erreur (`[backup] FAILED`), le fichier partiel est
+supprimé et aucune purge n'a lieu, ni en local ni sur Drive.
 
 L'image `ghcr.io/mtx26/project-gestion-backup` se build automatiquement (voir
 `.github/workflows/build-backup.yml`) dès qu'un push sur `main` touche
@@ -81,4 +87,6 @@ gunzip -c project_gestion-XXXX.sql.gz | docker exec -i <container_db> psql -U pr
 
 - Le token OAuth généré par `rclone config` se rafraîchit automatiquement tant
   que le conteneur a accès réseau ; pas besoin de ré-autoriser périodiquement.
-- Pour forcer un backup immédiat sans attendre l'intervalle : `docker exec <container_backup> /usr/local/bin/backup.sh` restera bloqué dans la boucle — utiliser plutôt `docker restart` après avoir mis `BACKUP_INTERVAL_HOURS` bas temporairement, ou exécuter manuellement `pg_dump ... | gzip | rclone rcat ...` dans le conteneur.
+- Pour forcer un backup immédiat sans attendre l'intervalle :
+  `docker exec <container_backup> /usr/local/bin/backup.sh --once` (code de
+  sortie non nul en cas d'échec).

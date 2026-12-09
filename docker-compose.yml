@@ -19,7 +19,7 @@ services:
 
   # ── MinIO (stockage S3) ─────────────────────────────────────────────────────
   minio:
-    image: quay.io/minio/aistor/minio:latest
+    image: quay.io/minio/aistor/minio:RELEASE.2026-09-19T17-05-25Z@sha256:107cf2014a9583c74c11e3cdbd6903d89c2244355886b89ce532f4ecae9c23f3
     deploy:
       restart_policy:
         condition: any
@@ -41,7 +41,7 @@ services:
       - "9002:9001"
 
   minio-init:
-    image: quay.io/minio/aistor/mc:latest
+    image: quay.io/minio/aistor/mc:RELEASE.2026-09-19T15-24-59Z@sha256:23511e340cbabf07e6a8b53f9c434975708f22f3c047d6beeddc17bf1a5aed88
     deploy:
       restart_policy:
         condition: none
