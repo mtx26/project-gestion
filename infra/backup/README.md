@@ -1,8 +1,13 @@
-# Sauvegarde PostgreSQL → Google Drive
+# Sauvegarde PostgreSQL → OneDrive (chiffrée)
 
 Service `backup` (voir `docker-compose.yml`) : dump `pg_dump` compressé toutes les
-`BACKUP_INTERVAL_HOURS` heures, envoyé sur Google Drive via `rclone`, avec purge
+`BACKUP_INTERVAL_HOURS` heures, envoyé via `rclone` sur le OneDrive de l'université
+à travers un remote `crypt` (fichiers chiffrés côté serveur avant envoi), avec purge
 locale et distante après `BACKUP_RETENTION_DAYS` jours.
+
+Destination par défaut : `project-gestion:project-gestion-backups`, soit le dossier
+`project-gestion-backups` du remote crypt `project-gestion`, lui-même stocké dans
+`onedrive:project-gestion-backups`.
 
 ## 1. Générer la config rclone (une seule fois, en local)
 
@@ -12,22 +17,33 @@ Sur ta machine (pas sur le serveur) :
 rclone config
 ```
 
-- `n` (new remote) → nom : `gdrive`
-- Storage : `drive` (Google Drive)
-- Laisser `client_id` / `client_secret` vides (quota partagé rclone) ou mettre
-  les tiens si tu veux ton propre quota API
-- `scope` : `1` (accès complet à Drive)
-- Laisser le reste par défaut, répondre `n` à "Use auto config?" si tu es sur
-  une machine sans navigateur, sinon `y` pour ouvrir le flow OAuth dans le
-  navigateur et te connecter avec le compte Google cible
-- `n` pour "Configure this as a Shared Drive?" (sauf besoin spécifique)
-- Confirmer
+Premier remote, le stockage OneDrive :
 
-Crée ensuite le dossier de destination sur Drive et vérifie l'accès :
+- `n` (new remote) → nom : `onedrive`
+- Storage : `onedrive` (Microsoft OneDrive)
+- Laisser `client_id` / `client_secret` vides
+- Région : `global`
+- Faire le flow OAuth dans le navigateur et se connecter avec le compte de
+  l'université (répondre `n` à "Use auto config?" sur une machine sans navigateur)
+- Type : `onedrive` (OneDrive Personal or Business), puis choisir le drive du compte
+
+Second remote, la couche de chiffrement :
+
+- `n` (new remote) → nom : `project-gestion`
+- Storage : `crypt`
+- `remote` : `onedrive:project-gestion-backups`
+- `filename_encryption` : `standard`, `directory_name_encryption` : `true`
+- Mot de passe et salt (`password`, `password2`) : en générer deux
+
+**Garde ces deux mots de passe en lieu sûr (par exemple Vaultwarden), en dehors
+du serveur.** Sans eux, les sauvegardes sont illisibles, même avec l'accès au
+OneDrive.
+
+Crée ensuite le dossier de destination et vérifie l'accès :
 
 ```bash
-rclone mkdir gdrive:project-gestion-backups
-rclone lsd gdrive:
+rclone mkdir project-gestion:project-gestion-backups
+rclone lsd project-gestion:
 ```
 
 ## 2. Convertir la config en variable d'environnement
@@ -56,15 +72,15 @@ Les variables ordinaires restent :
 
 | Variable | Exemple | Rôle |
 |---|---|---|
-| `GDRIVE_REMOTE` | `gdrive:project-gestion-backups` | remote:chemin cible sur Drive |
+| `RCLONE_REMOTE` | `project-gestion:project-gestion-backups` | remote:chemin cible (`GDRIVE_REMOTE`, ancien nom, est encore accepté) |
 | `BACKUP_INTERVAL_HOURS` | `24` | fréquence des sauvegardes |
 | `BACKUP_RETENTION_DAYS` | `14` | purge locale + distante |
 | `BACKUP_RETRIES` | `5` | tentatives de `pg_dump` si la base est injoignable |
 | `BACKUP_RETRY_DELAY_SECONDS` | `60` | pause entre deux tentatives |
 
-Si `pg_dump` échoue à chaque tentative (ou si l'envoi sur Drive échoue), la
+Si `pg_dump` échoue à chaque tentative (ou si l'envoi échoue), la
 sauvegarde s'arrête en erreur (`[backup] FAILED`), le fichier partiel est
-supprimé et aucune purge n'a lieu, ni en local ni sur Drive.
+supprimé et aucune purge n'a lieu, ni en local ni sur OneDrive.
 
 L'image `ghcr.io/mtx26/project-gestion-backup` se build automatiquement (voir
 `.github/workflows/build-backup.yml`) dès qu'un push sur `main` touche
@@ -75,11 +91,11 @@ service tourne en continu (dump → upload → purge → sleep).
 ## Vérifier / restaurer
 
 ```bash
-# lister les sauvegardes sur Drive
-rclone ls gdrive:project-gestion-backups
+# lister les sauvegardes (noms déchiffrés)
+rclone ls project-gestion:project-gestion-backups
 
 # télécharger et restaurer
-rclone copy gdrive:project-gestion-backups/project_gestion-XXXX.sql.gz .
+rclone copy project-gestion:project-gestion-backups/project_gestion-XXXX.sql.gz .
 gunzip -c project_gestion-XXXX.sql.gz | docker exec -i <container_db> psql -U project_gestion -d project_gestion
 ```
 

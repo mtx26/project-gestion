@@ -60,7 +60,7 @@ services:
       - s3_access_key_id
       - s3_secret_access_key
 
-  # ── Sauvegarde DB → Google Drive ─────────────────────────────────────────────
+  # ── Sauvegarde DB → OneDrive (rclone crypt) ──────────────────────────────────
   backup:
     image: ghcr.io/mtx26/project-gestion-backup:latest
     deploy:
@@ -73,7 +73,7 @@ services:
       PGPORT: 5432
       PGDATABASE: project_gestion
       PGUSER: project_gestion
-      GDRIVE_REMOTE: ${GDRIVE_REMOTE:-gdrive:project-gestion-backups}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-project-gestion:project-gestion-backups}
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
     volumes:
