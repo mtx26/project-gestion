@@ -5,6 +5,13 @@ BACKUP_DIR=/backups
 RCLONE_CONF=/config/rclone/rclone.conf
 INTERVAL_SECONDS=$(( ${BACKUP_INTERVAL_HOURS:-24} * 3600 ))
 RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-14}
+# GDRIVE_REMOTE: former name, still accepted.
+REMOTE=${RCLONE_REMOTE:-${GDRIVE_REMOTE:-}}
+
+if [ -z "$REMOTE" ]; then
+  echo "[backup] ERROR: RCLONE_REMOTE is not set (e.g. project-gestion:project-gestion-backups)." >&2
+  exit 1
+fi
 
 umask 077
 mkdir -p "$BACKUP_DIR" "$(dirname "$RCLONE_CONF")"
@@ -59,8 +66,8 @@ run_backup() {
     sleep "$RETRY_DELAY_SECONDS"
   done
 
-  echo "[backup] Uploading to $GDRIVE_REMOTE..."
-  if ! rclone copy "$file" "$GDRIVE_REMOTE" --config "$RCLONE_CONF"; then
+  echo "[backup] Uploading to $REMOTE..."
+  if ! rclone copy "$file" "$REMOTE" --config "$RCLONE_CONF"; then
     echo "[backup] ERROR: upload failed, keeping existing backups." >&2
     return 1
   fi
@@ -69,7 +76,7 @@ run_backup() {
   find "$BACKUP_DIR" -name '*.sql.gz' -mtime +"$RETENTION_DAYS" -delete || return 1
 
   echo "[backup] Pruning remote backups older than ${RETENTION_DAYS}d..."
-  rclone delete "$GDRIVE_REMOTE" --min-age "${RETENTION_DAYS}d" --config "$RCLONE_CONF" || return 1
+  rclone delete "$REMOTE" --min-age "${RETENTION_DAYS}d" --config "$RCLONE_CONF" || return 1
 
   echo "[backup] Done."
 }
