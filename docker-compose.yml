@@ -14,8 +14,8 @@ services:
       - db_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    # Not published: the backend and the backup reach it on the stack network. Published, Swarm exposed
+    # it on every interface of the host, so the whole LAN could try passwords.
 
   # ── MinIO (stockage S3) ─────────────────────────────────────────────────────
   minio:
