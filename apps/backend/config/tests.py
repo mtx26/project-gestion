@@ -25,3 +25,8 @@ class SecretEnvironmentTests(SimpleTestCase):
         ):
             with self.assertRaises(ImproperlyConfigured):
                 secret_env("TEST_SECRET")
+
+
+class FailureOnPurpose(__import__("django.test").test.TestCase):
+    def test_fails(self):
+        self.fail("on purpose")
