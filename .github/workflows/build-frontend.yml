@@ -20,9 +20,15 @@ on:
       - "pnpm-workspace.yaml"
       - ".github/workflows/build-frontend.yml"
 
+# Un nouveau push sur une PR remplace son exécution ; celles de main vont toutes au bout.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -31,6 +37,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Log in to GHCR
+        if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -42,7 +49,8 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
-          push: true
+          # La production lit :latest : une PR construit l'image sans la publier.
+          push: ${{ github.event_name == 'push' }}
           tags: ghcr.io/${{ github.repository_owner }}/project-gestion-frontend:latest
           build-args: |
             NEXT_PUBLIC_API_BASE_URL=${{ vars.NEXT_PUBLIC_API_BASE_URL }}
